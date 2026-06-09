@@ -4,6 +4,7 @@ P19: All LLM calls must go through the injected LLMClient instance.
 No agent may import litellm directly (enforced by ruff/CI).
 """
 
+import asyncio
 import os
 from typing import Protocol, runtime_checkable
 
@@ -16,7 +17,7 @@ class LLMClient(Protocol):
     Story 1.6 upgrades this to return LLMResponse with token counts.
     """
 
-    def complete(self, messages: list[dict[str, str]], **kwargs: object) -> str:
+    async def complete(self, messages: list[dict[str, str]], **kwargs: object) -> str:
         """Send messages to the LLM and return the response content string.
 
         Args:
@@ -37,13 +38,23 @@ class LiteLLMClient:
     Story 1.6 expands this to full LLMResponse with token tracking.
     """
 
-    def complete(self, messages: list[dict[str, str]], **kwargs: object) -> str:
+    async def complete(self, messages: list[dict[str, str]], **kwargs: object) -> str:
         import litellm  # deferred: not all callers need this at import time
 
-        response = litellm.completion(
-            model=os.environ.get("MATRIX_MODEL", "claude-sonnet-4-6"),
-            messages=messages,
-            num_retries=0,
-            **kwargs,
-        )
-        return str(response.choices[0].message.content)
+        model = os.environ.get("MATRIX_MODEL") or "claude-sonnet-4-6"
+
+        def _call() -> str:
+            response = litellm.completion(
+                model=model,
+                messages=messages,
+                num_retries=0,
+                **kwargs,
+            )
+            if not response.choices:
+                raise ValueError("LLM returned empty choices list")
+            content = response.choices[0].message.content
+            if content is None:
+                raise ValueError("LLM returned None content")
+            return str(content)
+
+        return await asyncio.to_thread(_call)

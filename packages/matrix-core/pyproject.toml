@@ -47,6 +47,14 @@ python_version = "3.12"
 strict = true
 ignore_missing_imports = false
 
+[[tool.mypy.overrides]]
+module = "asyncpg"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "asyncpg.*"
+ignore_missing_imports = true
+
 [tool.importlinter]
 root_packages = ["matrix_core", "matrix_cli", "stacks"]
 include_external_packages = true

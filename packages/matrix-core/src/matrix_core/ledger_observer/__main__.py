@@ -27,7 +27,7 @@ RECONNECT_MAX_DELAY = 5.0  # seconds — keeps re-establish window <10s
 RECONNECT_BACKOFF_FACTOR = 2.0
 
 # Tracks in-flight notification tasks so they are not silently GC'd on shutdown.
-_active_tasks: set[asyncio.Task] = set()
+_active_tasks: set[asyncio.Task[None]] = set()
 
 
 async def crash_recovery(app_url: str) -> None:

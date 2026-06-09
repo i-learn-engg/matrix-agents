@@ -42,8 +42,8 @@ class StackToolingAdapter(Protocol):
         """Scaffold a new project from the named template."""
         ...
 
-    def declared_tooling_workspace(self) -> list[str]:
-        """Return path patterns the adapter is permitted to write.
+    def declared_tooling_workspace(self, project_root: str) -> list[str]:
+        """Return path patterns the adapter is permitted to write under project_root.
 
         C3 (blast-radius enforcement) whitelists these paths so that
         build-system side effects (caches, lockfile updates) are not

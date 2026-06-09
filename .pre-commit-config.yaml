@@ -19,7 +19,6 @@ repos:
           - packages/matrix-cli/src/
           - --config-file
           - packages/matrix-core/pyproject.toml
-          - --ignore-missing-imports
 
       - id: import-linter
         name: import-linter

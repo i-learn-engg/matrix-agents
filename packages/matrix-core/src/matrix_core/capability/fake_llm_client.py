@@ -6,7 +6,7 @@ adapters can import it without dev-dependency gymnastics.
 Usage in agent tests:
     from matrix_core.capability import FakeLLMClient
 
-    def test_my_agent():
+    async def test_my_agent():
         fake = FakeLLMClient(responses=["response text"], strict=True)
         agent = MyAgent(llm=fake)
         ...
@@ -15,10 +15,11 @@ Usage in agent tests:
 
 
 class FakeLLMClient:
-    """Deterministic test double. strict=True is required for all agent tests.
+    """Deterministic async test double. strict=True is required for all agent tests.
 
-    strict=True validates message shape: roles must be system/user/assistant,
-    content must be a non-empty string. Catches malformed prompt construction early.
+    strict=True validates message shape: messages must be non-empty; roles must be
+    system/user/assistant; content must be a non-empty, non-whitespace string.
+    Catches malformed prompt construction early.
     """
 
     def __init__(self, responses: list[str], strict: bool = True) -> None:
@@ -30,7 +31,7 @@ class FakeLLMClient:
     def call_count(self) -> int:
         return len(self.calls)
 
-    def complete(self, messages: list[dict[str, str]], **kwargs: object) -> str:
+    async def complete(self, messages: list[dict[str, str]], **kwargs: object) -> str:
         if self.strict:
             self._validate_message_shape(messages)
         self.calls.append(messages)
@@ -41,6 +42,8 @@ class FakeLLMClient:
         return self._responses.pop(0)
 
     def _validate_message_shape(self, messages: list[dict[str, str]]) -> None:
+        if not messages:
+            raise AssertionError("messages list must not be empty")
         valid_roles = {"system", "user", "assistant"}
         for i, msg in enumerate(messages):
             if "role" not in msg:
@@ -51,7 +54,8 @@ class FakeLLMClient:
                 raise AssertionError(
                     f"Message[{i}] invalid role '{msg['role']}'; must be one of {valid_roles}"
                 )
-            if not isinstance(msg["content"], str) or not msg["content"]:
+            if not isinstance(msg["content"], str) or not msg["content"].strip():
                 raise AssertionError(
-                    f"Message[{i}] content must be non-empty string, got: {msg['content']!r}"
+                    f"Message[{i}] content must be non-empty, non-whitespace string, "
+                    f"got: {msg['content']!r}"
                 )
