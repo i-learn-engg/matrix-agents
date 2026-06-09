@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-matrix}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_root_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - matrix-internal
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER:-postgres}", "-d", "${POSTGRES_DB:-matrix}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  matrix-core:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      MATRIX_LLM_API_KEY: ${MATRIX_LLM_API_KEY}
+      MATRIX_MODEL: ${MATRIX_MODEL:-claude-sonnet-4-6}
+      MATRIX_MIGRATION_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres_root_password}@postgres:5432/${POSTGRES_DB:-matrix}
+      MATRIX_DB_URL: postgresql://matrix_app:${MATRIX_APP_PASSWORD:-app_password}@postgres:5432/${POSTGRES_DB:-matrix}
+      MATRIX_LEDGER_DB_URL: postgresql://matrix_ledger:${MATRIX_LEDGER_PASSWORD:-ledger_password}@postgres:5432/${POSTGRES_DB:-matrix}
+      MATRIX_INDEXER_DB_URL: postgresql://matrix_indexer:${MATRIX_INDEXER_PASSWORD:-indexer_password}@postgres:5432/${POSTGRES_DB:-matrix}
+      MATRIX_SERVICE_URL: ${MATRIX_SERVICE_URL:-http://localhost:8000}
+      MATRIX_LOG_LEVEL: ${MATRIX_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - matrix-internal
+    healthcheck:
+      # Updated to curl /health in Story 1.7 once FastAPI endpoint exists
+      test: ["CMD-SHELL", "python -c 'import matrix_core' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  ledger-observer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["uv", "run", "python", "-m", "matrix_core.ledger_observer"]
+    restart: unless-stopped
+    read_only: true
+    volumes:
+      - ledger_data:/var/matrix/ledger:rw
+    environment:
+      MATRIX_DB_URL: postgresql://matrix_app:${MATRIX_APP_PASSWORD:-app_password}@postgres:5432/${POSTGRES_DB:-matrix}
+      MATRIX_LEDGER_DB_URL: postgresql://matrix_ledger:${MATRIX_LEDGER_PASSWORD:-ledger_password}@postgres:5432/${POSTGRES_DB:-matrix}
+      MATRIX_LOG_LEVEL: ${MATRIX_LOG_LEVEL:-INFO}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      matrix-core:
+        condition: service_healthy
+    networks:
+      - matrix-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'matrix_core.ledger_observer' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+volumes:
+  postgres_data:
+  ledger_data:
+
+networks:
+  matrix-internal:
+    driver: bridge

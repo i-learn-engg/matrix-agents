@@ -1,0 +1,37 @@
+services:
+  matrix-core:
+    volumes:
+      - ./packages:/app/packages
+    environment:
+      MATRIX_LOG_LEVEL: DEBUG
+    # Override healthcheck to startup-only check during development
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import matrix_core' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  ledger-observer:
+    # Remove read_only for dev to allow easier debugging
+    read_only: false
+    volumes:
+      - ./packages:/app/packages:ro
+      - ledger_data:/var/matrix/ledger:rw
+    environment:
+      MATRIX_LOG_LEVEL: DEBUG
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: dev@matrix.local
+      PGADMIN_DEFAULT_PASSWORD: dev
+    depends_on:
+      - postgres
+    networks:
+      - matrix-internal
+
+volumes:
+  ledger_data:

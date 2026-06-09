@@ -1,0 +1,37 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.10
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+        args:
+          - packages/matrix-core/src/
+          - packages/matrix-cli/src/
+          - --config-file
+          - packages/matrix-core/pyproject.toml
+          - --ignore-missing-imports
+
+      - id: import-linter
+        name: import-linter
+        entry: uv run lint-imports
+        language: system
+        pass_filenames: false
+        args: [--config, packages/matrix-core/pyproject.toml]
+
+      - id: pytest-smoke
+        name: pytest smoke
+        entry: uv run pytest
+        language: system
+        pass_filenames: false
+        args: [-m, smoke, --tb=short, -q, --no-header]
+        stages: [pre-push]
